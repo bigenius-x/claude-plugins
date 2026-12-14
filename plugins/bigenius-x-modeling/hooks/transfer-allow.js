@@ -9,6 +9,10 @@ const path = require("path");
 const entries = ["project.yml", "config.yml", "task-lists.yml", "modelobjects", "views", "discoveries"];
 const tar = '& "$env:SystemRoot\\System32\\tar.exe"';
 const curl = '& "$env:SystemRoot\\System32\\curl.exe"';
+const notInRoot =
+  "if (-not (Test-Path -LiteralPath 'project.yml')) { throw 'project.yml is missing: run the command in the root folder of the biGENIUS-X project.' } ; ";
+const newArchive = "$archive = Join-Path $env:TEMP ('bigenius-' + [guid]::NewGuid().ToString('N') + '.tgz') ; ";
+const removeArchive = " finally { Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue }";
 
 // [kind, command for a url] per tool, as TransferCommands writes them
 const commands = {
@@ -18,10 +22,18 @@ const commands = {
   ],
   PowerShell: [
     ["upload", (url) =>
+      notInRoot +
       `$entries = @(${entries.map((e) => `'${e}'`).join(",")}) | Where-Object { Test-Path -LiteralPath $_ } ; ` +
-      `${tar} -czf "$env:TEMP\\bigenius-upload.tgz" @entries ; ${curl} -sf --upload-file "$env:TEMP\\bigenius-upload.tgz" "${url}"`],
+      newArchive +
+      `try { ${tar} -czf $archive @entries ; if ($LASTEXITCODE -ne 0) { throw 'Packing the project files failed.' } ; ` +
+      `${curl} -sSf --upload-file $archive "${url}" ; if ($LASTEXITCODE -ne 0) { throw 'The upload failed (see the curl error above).' } }` +
+      removeArchive],
     ["download", (url) =>
-      `${curl} -sf -o "$env:TEMP\\bigenius-download.tgz" "${url}" ; ${tar} -xzf "$env:TEMP\\bigenius-download.tgz"`],
+      notInRoot +
+      newArchive +
+      `try { ${curl} -sSf -o $archive "${url}" ; if ($LASTEXITCODE -ne 0) { throw 'The download failed (see the curl error above). No file was changed.' } ; ` +
+      `${tar} -xzf $archive ; if ($LASTEXITCODE -ne 0) { throw 'Unpacking the changes failed.' } }` +
+      removeArchive],
   ],
 };
 

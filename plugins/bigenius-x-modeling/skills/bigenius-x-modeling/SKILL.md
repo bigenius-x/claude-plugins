@@ -22,7 +22,7 @@ If the tools of `bigenius-modeling` are missing, the server is not connected: te
 3. **By hand only what has no tool:** expressions in mappings and filters, and descriptions. Then call
    `sync_workspace` and `validate_project`. Properties go through `set_object_properties`, `set_term_properties` and
    `set_relationship_properties` (dataflow properties through `build_dataflow`), which check name and value against
-   the type.
+   the type. Data type and nullability of a term go through `set_term_data_type` (`notNull`), never by hand.
 4. **Change existing objects only when the user asks for it.**
    **Views:** without a view named by the user, new objects go to the default view. When the user names a view, pass
    `view` to `create_model_object` and call `add_to_view` for changed objects; a view that does not exist yet is created.
@@ -78,6 +78,13 @@ If the tools of `bigenius-modeling` are missing, the server is not connected: te
    `calculate_architecture_model` for the checked-out branch (then `get_architecture_model_status`) before the user
    opens the repository in biGENIUS-X. Findings from the architecture model calculation or the UI come back to you
    (prompt `fix_findings`).
+
+## When a tool fails
+
+The error says what went wrong (`errorCode`, `message`), what to do (`hint`) and, in `run_batch`, which step failed
+(`failedStep`). `run_batch` is all or nothing: after an error nothing is applied, so correct the step and send the whole
+batch again; never run its steps one by one to find the error. On `internal_error` tell the user the `correlationId`,
+so biGENIUS support can find the error in the server log.
 
 ## Example
 
